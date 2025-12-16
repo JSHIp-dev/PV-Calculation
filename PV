@@ -1,0 +1,49 @@
+import math
+
+def admd_calculator(n_occupants, home_size, has_shower, hp_thermal_kW, cop, has_ev, ev_smart, n_dwellings=1):
+    # Formula 1: Base MD (Stonelake Occupancy Index)
+    # App and Df approximated from IET examples (adjust based on tables)
+    if n_occupants <= 3:
+        app = 30 if not has_shower else 40  # A per person
+        df = 0.65
+    else:
+        app = 25 if not has_shower else 35
+        df = 0.6
+    md_base_A = app * n_occupants * df
+    md_base_kW = (md_base_A * 0.23)  # 230V to kW
+
+    # Formula 2: Heat Pump Electrical
+    hp_electrical = hp_thermal_kW / cop
+    diversity_hp = 0.8 if n_dwellings == 1 else 0.6  # Lower for groups
+
+    # Hot Water (assumed 3kW, diversified)
+    hw_div = 3 * 0.6  # Managed diversity
+
+    # Formula 4: EV
+    ev_div = 0
+    if has_ev:
+        ev_rating = 7.4 if not ev_smart else 3.7
+        diversity_ev = 1.0 if not ev_smart else 0.5
+        ev_div = ev_rating * diversity_ev
+
+    # Formula 5: Total MD for single
+    md_total_single = md_base_kW + (hp_electrical * diversity_hp) + hw_div + ev_div
+
+    # Formula 6: Group ADMD per house (ENA approximation)
+    if n_dwellings > 1:
+        c = -0.25  # Scaling exponent
+        k = 0.5    # Diversity reduction
+        admd_per_house = md_total_single * (1 - (k * (n_dwellings - 1)**c))
+    else:
+        admd_per_house = md_total_single
+
+    total_admd = admd_per_house * n_dwellings
+
+    return {
+        'Base MD (kW)': round(md_base_kW, 2),
+        'HP Diversified (kW)': round(hp_electrical * diversity_hp, 2),
+        'Hot Water Diversified (kW)': round(hw_div, 2),
+        'EV Diversified (kW)': round(ev_div, 2),
+        'ADMD per House (kW)': round(admd_per_house, 2),
+        'Total ADMD for Development (kW)': round(total_admd, 2)
+    }
